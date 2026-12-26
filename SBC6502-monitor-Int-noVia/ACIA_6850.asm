@@ -86,8 +86,60 @@ ACIA1_TX_done:
 		pla		; a
 		rts
 		
+;------------------------------------------------------------
+; ACIA_PeekOffset
+;
+; Examine a character in the RX circular buffer without
+; consuming it.
+;
+; Input:
+;   A = zero-based offset from next unread character
+;
+; Output:
+;   C = 1, A = requested character
+;   C = 0, A unchanged if unavailable
+;
+; Preserves:
+;   X, Y
+;
+; RX read and write pointers remain unchanged.
+;------------------------------------------------------------
+ACIA_PeekCharOffset:
+		PHA		; desired offset in A
+		TXA
+		PHA		; save X
+		CLC	
+		PHP		; save flags and clear decimal mode
+		CLD
+
+		TSX
+		LDA WR_RPTR
+		SEC
+		SBC RD_RPTR	; number of chars available
+		CLC
+		SBC $0103,X	; SBC with CLC will also decrement by 1
+		BCC ACIA_PCO_Exit	; carry clear means offset too big
+
+		LDA $0103,X	; retreive actual offset back
+		CLC		
+		ADC RD_RPTR	; add offset to read pointer
+		TAX
+		LDA SER_RBUF,X	
+		TSX		; place sp in x
+		STA $0103,X	; to update the character in stack
+		PLP
+		SEC
+		BCS ACIA_PCO_ExitF
+ACIA_PCO_Exit:  PLP		; restore flags
+ACIA_PCO_ExitF:	PLA
+		TAX		; to their orig values
+		PLA
+		RTS
+
+
 ; Routine to Peek at the next char waiting
 ; C=1 and A=byte; C=0 and A unchanged if empty.  X,Y preserved
+; Could consider refactoring this to use ACIA_PeekCharOffset
 ACIA_PeekChar:
 		PHA
 		TXA
