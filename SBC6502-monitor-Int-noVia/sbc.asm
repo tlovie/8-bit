@@ -6,7 +6,7 @@
 ; 2K rom with origin at 0xF800
 	*=$F800
 
- 	.include xmodem-rec.asm	   ; xmodem receive command
+ 	.include xmodem.asm	   ; xmodem receive command
 	
       	.include ACIA_6850.asm	   ; ACIA init (19200,n,8,1)
 

@@ -9,33 +9,41 @@ Start_OS       jmp   MonitorBoot         ; easy access to monitor program
 ;*********************************************************************       
 ;  local Zero-page variables
 ;
-xsav           =     $30               ; 1 byte
-ysav           =     $31               ; 1 byte
-Prompt         =     $32               ; 1 byte   
-linecnt        =     $33               ; 1 byte
-Modejmp        =     $34               ; 1 byte
-Hexdigcnt      =     $35               ; 1 byte
-OPCtxtptr      =     $36               ; 1 byte
-Memchr         =     $37               ; 1 byte
-Startaddr      =     $38               ; 2 bytes
-Startaddr_H    =     $39
+IRQ_A          =     $30              
+ysav           =     $31             
+;                    $32               ; spare   
+linecnt        =     $33            
+CRC            =     $34               ; 2 byte
+XM_BLK         =     CRC
+BLK            =     $36           
+ERR            =     $37          
+Hexdigcnt      =     $38        
+Memchr	       =     $39
 Addrptr        =     $3a               ; 2 bytes
 Addrptr_H      =     $3b
 Hexdigits      =     $3c               ; 2 bytes
 Hexdigits_H    =     $3d
 Memptr         =     $3e               ; 2 bytes
 Memptr_H       =     $3f
+DST            =     Hexdigits
+WR_RPTR        =     $ff               ; ring buffer location for received characters
+RD_RPTR        =     $fe
+WR_TPTR        =     $fd               ; ring buffer location for transmit
+RD_TPTR        =     $fc
+ACIA           =     $fb               ; will store ACIA control setting here (shadow)
 ;
 ; Local Non-Zero Page Variables
 ;
+SER_RBUF       =     $0200             ; Serial receive buffer - whole page
 buffer         =     $0300             ; keybd input buffer (127 chrs max)
-PCH            =     $03e0             ; hold program counter (need PCH next to PCL for Printreg routine)
-PCL            =     $03e1             ;  ""
-ACC            =     $03e2             ; hold Accumulator (A)
-XREG           =     $03e3             ; hold X register
-YREG           =     $03e4             ; hold Y register
-SPTR           =     $03e5             ; hold stack pointer
-PREG           =     $03e6             ; hold status register (P)
+PCH            =     $03B9             ; hold program counter (need PCH next to PCL for Printreg routine)
+PCL            =     $03BA             ;  ""
+ACC            =     $03BB             ; hold Accumulator (A)
+XREG           =     $03BC             ; hold X register
+YREG           =     $03BD             ; hold Y register
+SPTR           =     $03BE             ; hold stack pointer
+PREG           =     $03BF             ; hold status register (P)
+SER_TBUF       =     $03C0		; Serial Transmit buffer (64 bytes)
 ;
 ; Input_chr      jmp   ACIA1_input       ; wait for input character
 ; Scan_input     jmp   ACIA1_scan        ; scan for input (no wait), C=1 char, C=0 no character
@@ -126,10 +134,9 @@ Print2SP       jsr   Print1SP          ; print 2 SPACES
 Print1SP       LDA   #$20              ; print 1 SPACE
                JMP   ACIA1_output            ;
 ;
-Input          lda   #$3E              ; Monitor Prompt ">"
-               sta   Prompt            ; save prompt chr 
+Input 
 Input1         jsr   Print_CR          ; New Line
-               lda   Prompt            ; get prompt
+               lda   #">"              ; get prompt
                jsr   ACIA1_output            ; Print Prompt
                ldy   #$ff              ; pointer
 InputWait      jsr   ACIA1_input       ; get a character
@@ -251,12 +258,9 @@ Mon09          txa
                BMI   Mon02             ;
                bpl   Mon01             ;
 Mon10          
-               lda   Cmdjmptbl,X
-               sta   Modejmp 
-               inx
+               lda   Cmdjmptbl+1,X
+               pha	
                lda   Cmdjmptbl,X 
-               pha
-               lda   Modejmp 
                pha
                rts
 ;               JMP   (Cmdjmptbl,X)     ;
@@ -292,10 +296,21 @@ PortReadyMsg   inx                     ;
                rts                     ;
 ;
 Excute_cmd     jsr   exe1              ;
-               ldx   #$FF              ; reset stack
-               txs                     ;
                jmp   Monitor           ;
 exe1           JMP   (Hexdigits)       ;
+;
+Xmodem:		LDA	Hexdigcnt
+		CMP	#$FC		; need 4 digits
+		BNE	Xmod_Mon	; on fail back to monitor
+		LDA	Buffer,Y
+		CMP	#$0D		
+		BNE	Xmod_Mon	; ensure no trailing garbate on cmd
+		LDA	Hexdigits+1
+		BMI	Xmod_Mon	; ensure < $8000
+		CMP	#$04
+		BCC	Xmod_Mon	; not allowed < 04
+		JSR	XM_Receive	; DST needs to be already setup
+Xmod_Mon	JMP	Monitor		; and then back to monitor
 ;
 DOT_cmd        LDX   Hexdigits         ; move address to addrptr
                LDA   Hexdigits+1       ;

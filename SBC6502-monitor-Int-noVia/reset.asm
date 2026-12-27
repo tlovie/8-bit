@@ -20,12 +20,12 @@ Reset          sei                     ; diable interupts
                jmp  MonitorBoot        ; Monitor for cold reset                       
 ;
 Interrupt      
-		sta	ACC		; store it in the accululator location
+		sta	IRQ_A		; store it in the accululator location
 		pla			; get the p flags
 		pha			; put pflags back
                and   #$10              ; mask BRK
                bne   BrkCmd            ; BRK CMD
-		lda	ACC
+		lda	IRQ_A
 ; other than BRK, interrupt handler uses a and x
 		pha			; push a
 		txa			; transfer x
@@ -68,8 +68,8 @@ cleanup_exit:  pla                     ; x
 	       tax
                pla                     ; a
 NMIjump        rti                     ; Null Interrupt return
-BrkCmd         ;plx                     ; X
-               ;pla                     ; A
+BrkCmd         LDA	IRQ_A
+               STA	ACC            ; A
                jmp   BRKroutine        ; patch in user BRK routine
 
 ;
@@ -77,7 +77,9 @@ BrkCmd         ;plx                     ; X
 ;  RESjmp      =     $FFFC             
 ;  INTjmp      =     $FFFE             
 
-               *=    $FFDF
+               *=    $FFDC
+ROM_Xmodem:
+		JMP   XM_Receive
 ROM_PeekCharOffset:
 		JMP   ACIA_PeekCharOffset
 ROM_FlushRx:	JMP   ACIA_FlushRx

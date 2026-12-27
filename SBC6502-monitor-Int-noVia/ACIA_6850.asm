@@ -12,13 +12,6 @@
 ACIA_ctl = $e000		; ACIA control/status register		
 ACIA_dat = $e001		; ACIA data register read/write
 
-WR_RPTR  = $ff		; ring buffer location for received characters
-RD_RPTR  = $fe
-SER_RBUF = $0200		; Serial receive buffer - whole page
-WR_TPTR  = $fd		; ring buffer location for transmit
-RD_TPTR  = $fc
-ACIA	 = $fb			; will store ACIA control setting here (shadow)
-SER_TBUF = $0384		; currently 132 byte xmodem buffer at 0300 + 132 
 ACIA1_init:     
 		lda #%00000011 	; set CR1 and CR0 bits for master reset
 		sta ACIA_ctl	;   store to ACIA control register 
@@ -105,20 +98,20 @@ ACIA1_TX_done:
 ; RX read and write pointers remain unchanged.
 ;------------------------------------------------------------
 ACIA_PeekCharOffset:
-		PHA		; desired offset in A
-		TXA
-		PHA		; save X
-		CLC	
-		PHP		; save flags and clear decimal mode
-		CLD
+		PHA		; desired offset in A				;3
+		TXA								;2
+		PHA		; save X					;3
+		CLC								;2
+		PHP		; save flags and clear decimal mode		;3
+		CLD								;2
 
-		TSX
-		LDA WR_RPTR
-		SEC
-		SBC RD_RPTR	; number of chars available
-		CLC
-		SBC $0103,X	; SBC with CLC will also decrement by 1
-		BCC ACIA_PCO_Exit	; carry clear means offset too big
+		TSX								;2
+		LDA WR_RPTR							;3
+		SEC								;2
+		SBC RD_RPTR	; number of chars available			;3
+		CLC								;2
+		SBC $0103,X	; SBC with CLC will also decrement by 1		;4
+		BCC ACIA_PCO_Exit	; carry clear means offset too big	;3
 
 		LDA $0103,X	; retreive actual offset back
 		CLC		
@@ -130,11 +123,11 @@ ACIA_PeekCharOffset:
 		PLP
 		SEC
 		BCS ACIA_PCO_ExitF
-ACIA_PCO_Exit:  PLP		; restore flags
-ACIA_PCO_ExitF:	PLA
-		TAX		; to their orig values
-		PLA
-		RTS
+ACIA_PCO_Exit:  PLP		; restore flags					;4
+ACIA_PCO_ExitF:	PLA								;4
+		TAX		; to their orig values				;2
+		PLA								;4
+		RTS								;6
 
 
 ; Routine to Peek at the next char waiting
