@@ -11,6 +11,7 @@ Reset          sei                     ; diable interupts
                ldx   #$ff              ;
                txs                     ; init stack pointer
 	       inx
+	       STX   BREAK_FLAG
 	       stx   WR_RPTR		; rx write pointer - as $ff 
 	       stx   RD_RPTR		; initialize the rx read pointer
 	       stx   WR_TPTR		; tx write pointer
@@ -59,7 +60,10 @@ rd_chr_buf:
 	       ldx   WR_RPTR		; load the WR_PTR pos 
 	       lda   ACIA_dat		; load the serial data
 	       sta   SER_RBUF,X		; store the serial data to the ring buf
-	       inx			; increment the WR_PTR
+               CMP   #$03
+               BNE   rd_chr_cont
+	       STA   BREAK_FLAG
+rd_chr_cont:   inx			; increment the WR_PTR
 	       CPX   RD_RPTR		; Full? preserve unread bytes
 	       BEQ   cleanup_exit
 	       stx   WR_RPTR		; store it back
@@ -77,9 +81,9 @@ BrkCmd         LDA	IRQ_A
 ;  RESjmp      =     $FFFC             
 ;  INTjmp      =     $FFFE             
 
-               *=    $FFDC
-ROM_Xmodem:
-		JMP   XM_Receive
+               *=    $FFD9
+ROM_Monitor:	JMP   Monitor
+ROM_Xmodem:     JMP   XM_Receive
 ROM_PeekCharOffset:
 		JMP   ACIA_PeekCharOffset
 ROM_FlushRx:	JMP   ACIA_FlushRx

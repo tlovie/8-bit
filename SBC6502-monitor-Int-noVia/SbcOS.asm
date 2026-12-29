@@ -11,7 +11,7 @@ Start_OS       jmp   MonitorBoot         ; easy access to monitor program
 ;
 IRQ_A          =     $30              
 ysav           =     $31             
-;                    $32               ; spare   
+BREAK_FLAG     =     $32                
 linecnt        =     $33            
 CRC            =     $34               ; 2 byte
 XM_BLK         =     CRC
